@@ -1,0 +1,188 @@
+{
+  "name": "EV Charging Direct Extraction",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1tCff23ax362baEy4etzX5yX6PBey5J0tJZxYgg8Rgok",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "charging_cost",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "a9922395-e2bf-4ea2-885a-9187967b78ec",
+      "name": "Google Sheets Store",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        5920,
+        496
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ifvyt9uoyQv41YYU",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nlet response = '';\n\n// Handle Gemini response structure: parts[0].text\nif (input.parts && Array.isArray(input.parts) && input.parts[0] && input.parts[0].text) {\n  response = input.parts[0].text;\n} else if (input.output) {\n  response = input.output;\n} else if (input.text) {\n  response = input.text;\n} else if (input.response) {\n  response = input.response;\n} else if (input.candidates && input.candidates[0] && input.candidates[0].content && input.candidates[0].content.parts) {\n  response = input.candidates[0].content.parts[0].text || '';\n} else {\n  response = '';\n}\n\nlet sessions = [];\n\ntry {\n  let jsonString = String(response);\n  \n  // Handle escaped newlines (\\n as literal string)\n  jsonString = jsonString.replace(/\\\\n/g, '\\n');\n  \n  // Remove markdown code blocks - handle various formats\n  jsonString = jsonString\n    .replace(/^```json\\s*/i, '')  // Remove opening ```json\n    .replace(/^```\\s*/g, '')      // Remove opening ```\n    .replace(/```\\s*$/g, '')       // Remove closing ```\n    .trim();\n  \n  // Try to extract JSON array if response is truncated\n  // Look for opening bracket and try to parse up to that point\n  const arrayStart = jsonString.indexOf('[');\n  if (arrayStart !== -1) {\n    jsonString = jsonString.substring(arrayStart);\n    \n    // If JSON appears truncated, try to close it properly\n    if (!jsonString.endsWith(']')) {\n      // Count open brackets and try to close them\n      let openBrackets = (jsonString.match(/\\[/g) || []).length;\n      let closeBrackets = (jsonString.match(/\\]/g) || []).length;\n      \n      // Remove incomplete last object if present\n      const lastOpenBrace = jsonString.lastIndexOf('{');\n      const lastCloseBrace = jsonString.lastIndexOf('}');\n      \n      if (lastOpenBrace > lastCloseBrace) {\n        // Incomplete object, remove it\n        jsonString = jsonString.substring(0, lastOpenBrace).trim();\n        // Remove trailing comma if present\n        jsonString = jsonString.replace(/,\\s*$/, '');\n      }\n      \n      // Close any unclosed brackets\n      while (openBrackets > closeBrackets) {\n        jsonString += ']';\n        closeBrackets++;\n      }\n    }\n  }\n  \n  // Parse the JSON\n  const jsonData = JSON.parse(jsonString);\n  \n  // Ensure it's an array\n  if (Array.isArray(jsonData)) {\n    sessions = jsonData;\n  } else if (jsonData.sessions && Array.isArray(jsonData.sessions)) {\n    sessions = jsonData.sessions;\n  } else if (typeof jsonData === 'object') {\n    sessions = [jsonData];\n  }\n} catch (error) {\n  throw new Error(`Failed to parse JSON response: ${error.message}. Response was: ${String(response).substring(0, 500)}...`);\n}\n\n// Return items for Google Sheets\nreturn sessions.map(session => ({\n  json: {\n    Date: session.Date || '',\n    Location: session.Location || '',\n    Country: session.Country || '',\n    kWh_charged: session.kWh_charged || null,\n    cost_per_kWh: session.cost_per_kWh || null,\n    Currency: session.Currency || '',\n    total_cost: session.total_cost || null\n  }\n}));"
+      },
+      "id": "5a4c6fb9-bd9a-4607-ac61-ffb09b935917",
+      "name": "Parse JSON Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5680,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "path": "c2af0e6a-f5d4-4416-a803-9860517eb60f",
+        "formTitle": "Upload EV Charging Invoice",
+        "formDescription": "Upload your PDF invoice to extract charging data.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Invoice PDF",
+              "fieldType": "file",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1a48966c-928e-41ed-9bcb-d3b1118cff85",
+      "name": "n8n Form Trigger",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 1,
+      "position": [
+        5136,
+        736
+      ],
+      "webhookId": "c2af0e6a-f5d4-4416-a803-9860517eb60f"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "charging-invoice",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "66f1be7b-68c3-4bfe-98c9-5ddf4e250c72",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        5184,
+        400
+      ],
+      "webhookId": "ec1deb94-72d3-4c68-a1b7-a81b8fc128f0"
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "text": "=Extract charging data from the provided PDF invoice. \n\nThe PDF file is available in the input. You must unify all dates to the YYYY-MM-DD format regardless of how they appear on the invoice.\\n\\nReturn the data as a JSON array where each item represents a charging session with the following structure:\n[\n  {\n    \"Date\": \"YYYY-MM-DD\",\n    \"Location\": \"location name\",\n    \"Country\": \"country\",\n    \"kWh_charged\": number,\n    \"cost_per_kWh\": number,\n    \"Currency\": \"currency code\",\n    \"total_cost\": number\n  }\n]\n\nReturn ONLY valid JSON, no additional text or markdown formatting.\nEspecially don't start json output with ```json string",
+        "inputType": "binary",
+        "binaryPropertyName": "=Invoice_PDF",
+        "simplify": false,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        5392,
+        608
+      ],
+      "id": "32f98392-03b8-4e3d-a61e-9c30fb14775a",
+      "name": "Analyze document1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "8htsPM95Jz02zC7R",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Parse JSON Response": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "n8n Form Trigger": {
+      "main": [
+        [
+          {
+            "node": "Analyze document1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Analyze document1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze document1": {
+      "main": [
+        [
+          {
+            "node": "Parse JSON Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "dd1befa0-e38d-42c8-9be9-8add26935884",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "37c71935d1e38afad0d64694e7119df65c2cc84da3f82f2088d9270ebebcf7fc"
+  },
+  "id": "EVL7wO1oU2PoWJ40",
+  "tags": []
+}

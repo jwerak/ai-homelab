@@ -1,0 +1,18 @@
+[Unit]
+Description=n8n Workflow Automation
+After=network.target
+
+[Container]
+Image=docker.io/n8nio/n8n:latest
+ContainerName=n8n
+PublishPort=5678:5678
+Volume=n8n-data:/home/node/.n8n:Z
+Environment=N8N_BASIC_AUTH_ACTIVE=true
+Environment=N8N_BASIC_AUTH_USER=admin
+Environment=N8N_BASIC_AUTH_PASSWORD=changeme
+Environment=N8N_HOST=0.0.0.0
+Environment=N8N_PORT=5678
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=default.target
