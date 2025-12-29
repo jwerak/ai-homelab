@@ -16,21 +16,111 @@
         },
         "columns": {
           "mappingMode": "defineBelow",
-          "value": {},
+          "value": {
+            "Date": "={{ $json.Date }}",
+            "Location": "={{ $json.Location }}",
+            "Country": "={{ $json.Country }}",
+            "Charging Company": "={{ $json['Charging Company'] }}",
+            "kWh": "={{ $json.kWh_charged }}",
+            "Price_per_kWh": "={{ $json.cost_per_kWh }}",
+            "Currency": "={{ $json.Currency }}",
+            "Total_Cost": "={{ $json.total_cost }}"
+          },
           "matchingColumns": [],
-          "schema": [],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Location",
+              "displayName": "Location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Charging Company",
+              "displayName": "Charging Company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Country",
+              "displayName": "Country",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "kWh",
+              "displayName": "kWh",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Price_per_kWh",
+              "displayName": "Price_per_kWh",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Currency",
+              "displayName": "Currency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Total_Cost",
+              "displayName": "Total_Cost",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
           "attemptToConvertTypes": false,
           "convertFieldsToString": false
         },
         "options": {}
       },
-      "id": "a9922395-e2bf-4ea2-885a-9187967b78ec",
+      "id": "784d0ae0-210a-4d6f-b556-b8d37c43a794",
       "name": "Google Sheets Store",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        5920,
-        496
+        6240,
+        560
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -41,15 +131,15 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first().json;\nlet response = '';\n\n// Handle Gemini response structure: parts[0].text\nif (input.parts && Array.isArray(input.parts) && input.parts[0] && input.parts[0].text) {\n  response = input.parts[0].text;\n} else if (input.output) {\n  response = input.output;\n} else if (input.text) {\n  response = input.text;\n} else if (input.response) {\n  response = input.response;\n} else if (input.candidates && input.candidates[0] && input.candidates[0].content && input.candidates[0].content.parts) {\n  response = input.candidates[0].content.parts[0].text || '';\n} else {\n  response = '';\n}\n\nlet sessions = [];\n\ntry {\n  let jsonString = String(response);\n  \n  // Handle escaped newlines (\\n as literal string)\n  jsonString = jsonString.replace(/\\\\n/g, '\\n');\n  \n  // Remove markdown code blocks - handle various formats\n  jsonString = jsonString\n    .replace(/^```json\\s*/i, '')  // Remove opening ```json\n    .replace(/^```\\s*/g, '')      // Remove opening ```\n    .replace(/```\\s*$/g, '')       // Remove closing ```\n    .trim();\n  \n  // Try to extract JSON array if response is truncated\n  // Look for opening bracket and try to parse up to that point\n  const arrayStart = jsonString.indexOf('[');\n  if (arrayStart !== -1) {\n    jsonString = jsonString.substring(arrayStart);\n    \n    // If JSON appears truncated, try to close it properly\n    if (!jsonString.endsWith(']')) {\n      // Count open brackets and try to close them\n      let openBrackets = (jsonString.match(/\\[/g) || []).length;\n      let closeBrackets = (jsonString.match(/\\]/g) || []).length;\n      \n      // Remove incomplete last object if present\n      const lastOpenBrace = jsonString.lastIndexOf('{');\n      const lastCloseBrace = jsonString.lastIndexOf('}');\n      \n      if (lastOpenBrace > lastCloseBrace) {\n        // Incomplete object, remove it\n        jsonString = jsonString.substring(0, lastOpenBrace).trim();\n        // Remove trailing comma if present\n        jsonString = jsonString.replace(/,\\s*$/, '');\n      }\n      \n      // Close any unclosed brackets\n      while (openBrackets > closeBrackets) {\n        jsonString += ']';\n        closeBrackets++;\n      }\n    }\n  }\n  \n  // Parse the JSON\n  const jsonData = JSON.parse(jsonString);\n  \n  // Ensure it's an array\n  if (Array.isArray(jsonData)) {\n    sessions = jsonData;\n  } else if (jsonData.sessions && Array.isArray(jsonData.sessions)) {\n    sessions = jsonData.sessions;\n  } else if (typeof jsonData === 'object') {\n    sessions = [jsonData];\n  }\n} catch (error) {\n  throw new Error(`Failed to parse JSON response: ${error.message}. Response was: ${String(response).substring(0, 500)}...`);\n}\n\n// Return items for Google Sheets\nreturn sessions.map(session => ({\n  json: {\n    Date: session.Date || '',\n    Location: session.Location || '',\n    Country: session.Country || '',\n    kWh_charged: session.kWh_charged || null,\n    cost_per_kWh: session.cost_per_kWh || null,\n    Currency: session.Currency || '',\n    total_cost: session.total_cost || null\n  }\n}));"
+        "jsCode": "let input = $input.first().json;\n\n// Handle case where input is an array (Gemini sometimes returns array)\nif (Array.isArray(input) && input.length > 0) {\n  input = input[0];\n}\n\nlet response = '';\n\n// Handle Gemini response structure: content.parts[0].text (new format)\nif (input.content && input.content.parts && Array.isArray(input.content.parts) && input.content.parts[0] && input.content.parts[0].text) {\n  response = input.content.parts[0].text;\n} else if (input.parts && Array.isArray(input.parts) && input.parts[0] && input.parts[0].text) {\n  response = input.parts[0].text;\n} else if (input.candidates && Array.isArray(input.candidates) && input.candidates[0] && input.candidates[0].content && input.candidates[0].content.parts && Array.isArray(input.candidates[0].content.parts) && input.candidates[0].content.parts[0] && input.candidates[0].content.parts[0].text) {\n  response = input.candidates[0].content.parts[0].text || '';\n} else if (input.output) {\n  response = input.output;\n} else if (input.text) {\n  response = input.text;\n} else if (input.response) {\n  response = input.response;\n} else {\n  response = '';\n}\n\n// Ensure response is a string\nif (typeof response !== 'string') {\n  response = String(response || '');\n}\n\nlet sessions = [];\n\ntry {\n  let jsonString = String(response);\n  \n  // Handle escaped newlines (\\n as literal string)\n  jsonString = jsonString.replace(/\\\\n/g, '\\n');\n  \n  // Remove markdown code blocks - handle various formats\n  jsonString = jsonString\n    .replace(/^```json\\s*/i, '')  // Remove opening ```json\n    .replace(/^```\\s*/g, '')      // Remove opening ```\n    .replace(/```\\s*$/g, '')       // Remove closing ```\n    .trim();\n  \n  // Try to extract JSON array if response is truncated\n  // Look for opening bracket and try to parse up to that point\n  const arrayStart = jsonString.indexOf('[');\n  if (arrayStart !== -1) {\n    jsonString = jsonString.substring(arrayStart);\n    \n    // If JSON appears truncated, try to close it properly\n    if (!jsonString.endsWith(']')) {\n      // Count open brackets and try to close them\n      let openBrackets = (jsonString.match(/\\[/g) || []).length;\n      let closeBrackets = (jsonString.match(/\\]/g) || []).length;\n      \n      // Remove incomplete last object if present\n      const lastOpenBrace = jsonString.lastIndexOf('{');\n      const lastCloseBrace = jsonString.lastIndexOf('}');\n      \n      if (lastOpenBrace > lastCloseBrace) {\n        // Incomplete object, remove it\n        jsonString = jsonString.substring(0, lastOpenBrace).trim();\n        // Remove trailing comma if present\n        jsonString = jsonString.replace(/,\\s*$/, '');\n      }\n      \n      // Close any unclosed brackets\n      while (openBrackets > closeBrackets) {\n        jsonString += ']';\n        closeBrackets++;\n      }\n    }\n  }\n  \n  // Parse the JSON\n  const jsonData = JSON.parse(jsonString);\n  \n  // Ensure it's an array\n  if (Array.isArray(jsonData)) {\n    sessions = jsonData;\n  } else if (jsonData.sessions && Array.isArray(jsonData.sessions)) {\n    sessions = jsonData.sessions;\n  } else if (typeof jsonData === 'object') {\n    sessions = [jsonData];\n  }\n} catch (error) {\n  const responseStr = typeof response === 'string' ? response : JSON.stringify(response);\n  const errorPreview = typeof responseStr === 'string' && responseStr.length > 0 ? responseStr.substring(0, 500) : String(responseStr);\n  throw new Error(`Failed to parse JSON response: ${error.message}. Response was: ${errorPreview}...`);\n}\n\n// Return items for Google Sheets\nreturn sessions.map(session => ({\n  json: {\n    Date: session.Date || '',\n    Location: session.Location || '',\n    Country: session.Country || '',\n    'Charging Company': session['Charging Company'] || session.Charging_Company || '',\n    kWh_charged: session.kWh_charged || null,\n    cost_per_kWh: session.cost_per_kWh || null,\n    Currency: session.Currency || '',\n    total_cost: session.total_cost || null\n  }\n}));"
       },
-      "id": "5a4c6fb9-bd9a-4607-ac61-ffb09b935917",
+      "id": "0534b0d1-80f8-48b1-8b7b-47ec7aa3aa95",
       "name": "Parse JSON Response",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        5680,
-        496
+        6000,
+        560
       ]
     },
     {
@@ -68,13 +158,13 @@
         },
         "options": {}
       },
-      "id": "1a48966c-928e-41ed-9bcb-d3b1118cff85",
+      "id": "7c312ddd-eef3-4573-819d-2205bd4e55fe",
       "name": "n8n Form Trigger",
       "type": "n8n-nodes-base.formTrigger",
       "typeVersion": 1,
       "position": [
-        5136,
-        736
+        5456,
+        800
       ],
       "webhookId": "c2af0e6a-f5d4-4416-a803-9860517eb60f"
     },
@@ -85,13 +175,13 @@
         "responseMode": "lastNode",
         "options": {}
       },
-      "id": "66f1be7b-68c3-4bfe-98c9-5ddf4e250c72",
+      "id": "91b26969-3ebd-4496-a17c-21aa9e898548",
       "name": "Webhook Trigger",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 1,
       "position": [
-        5184,
-        400
+        5504,
+        464
       ],
       "webhookId": "ec1deb94-72d3-4c68-a1b7-a81b8fc128f0"
     },
@@ -104,7 +194,7 @@
           "mode": "list",
           "cachedResultName": "models/gemini-2.5-flash"
         },
-        "text": "=Extract charging data from the provided PDF invoice. \n\nThe PDF file is available in the input. You must unify all dates to the YYYY-MM-DD format regardless of how they appear on the invoice.\\n\\nReturn the data as a JSON array where each item represents a charging session with the following structure:\n[\n  {\n    \"Date\": \"YYYY-MM-DD\",\n    \"Location\": \"location name\",\n    \"Country\": \"country\",\n    \"kWh_charged\": number,\n    \"cost_per_kWh\": number,\n    \"Currency\": \"currency code\",\n    \"total_cost\": number\n  }\n]\n\nReturn ONLY valid JSON, no additional text or markdown formatting.\nEspecially don't start json output with ```json string",
+        "text": "=Extract charging data from the provided PDF invoice. \n\nThe PDF file is available in the input. You must unify all dates to the YYYY-MM-DD format regardless of how they appear on the invoice.\\n\\nReturn the data as a JSON array where each item represents a charging session with the following structure:\n[\n  {\n    \"Date\": \"YYYY-MM-DD\",\n    \"Location\": \"location name\",\n    \"Country\": \"country\",\n    \"Charging Company\": \"company name\",\n    \"kWh_charged\": number,\n    \"cost_per_kWh\": number,\n    \"Currency\": \"currency code\",\n    \"total_cost\": number\n  }\n]\n\nReturn ONLY valid JSON, no additional text or markdown formatting.\nEspecially don't start json output with ```json string",
         "inputType": "binary",
         "binaryPropertyName": "=Invoice_PDF",
         "simplify": false,
@@ -113,10 +203,10 @@
       "type": "@n8n/n8n-nodes-langchain.googleGemini",
       "typeVersion": 1.1,
       "position": [
-        5392,
-        608
+        5712,
+        672
       ],
-      "id": "32f98392-03b8-4e3d-a61e-9c30fb14775a",
+      "id": "afd0e22c-0eaa-4984-b93e-d1cfdaed2451",
       "name": "Analyze document1",
       "credentials": {
         "googlePalmApi": {
@@ -178,7 +268,7 @@
     "executionOrder": "v1",
     "availableInMCP": false
   },
-  "versionId": "dd1befa0-e38d-42c8-9be9-8add26935884",
+  "versionId": "5654b1e1-abab-4d65-b250-3c47683c39c3",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "37c71935d1e38afad0d64694e7119df65c2cc84da3f82f2088d9270ebebcf7fc"
