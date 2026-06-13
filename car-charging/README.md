@@ -116,3 +116,12 @@ podman pull docker.io/n8nio/n8n:latest
 # Restart service
 systemctl --user restart n8n.service
 ```
+
+## Posting PDFs via Webhook
+
+```bash
+curl -X POST \
+  http://localhost:5678/webhook/charging-invoice \
+  -F "Invoice_PDF=@/path/to/invoice.pdf" \
+  -H "Content-Type: multipart/form-data"
+```
